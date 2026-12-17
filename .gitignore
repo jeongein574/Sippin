@@ -14,4 +14,4 @@ media/
 db.sqlite3
 staticfiles
 db.sqlite3
-.venv
+.venv.DS_Store
