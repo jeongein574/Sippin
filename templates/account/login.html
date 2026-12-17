@@ -1,0 +1,7 @@
+{% extends "account/base.html" %}
+{% load i18n socialaccount %}
+{% block head_title %}Sign In{% endblock %}
+
+{% block account_content %}
+<h1 class="login-title">Sign In</h1>
+<form method="post" action="{% url 'account_login' %}" class="login-form

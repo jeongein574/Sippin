@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Invite Friends - {{ cafe.name }}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-gradient-to-b from-gray-50 via-white to-gray-100">
+  <div class="max-w-4xl mx-auto px-4 py-10">
+    
+    <!-- Back link -->
+    <a href="{% url 'cafes:cafe_detail' cafe.id %}" 
+       class="inline-flex items-center text-gray-600 hover:text-gray-900 mb-6 transition">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+      </svg>
+      Back to {{ cafe.name }}
+    </a>
+
+    <!-- Card -->
+    <div class="bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100">
+      
+      <!-- Hero image -->
+      <div class="relative h-72">
+        {% if cafe.photos.first %}
+          <img src="{{ cafe.photos.first.url }}" 
+               alt="{{ cafe.name }}" 
+               class="w-full h-full object-cover">
+        {% else %}
+          <div class="flex items-center justify-center w-full h-full bg-amber-50 text-8xl">☕</div>
+        {% endif %}
+        <div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent"></div>
+        <div class="absolute bottom-4 left-6 text-white">
+          <h1 class="text-3xl font-bold drop-shadow">{{ cafe.name }}</h1>
+          <p class="text-sm text-gray-200">📍 {{ cafe.address }}</p>
+        </div>
+      </div>
+
+      <!-- Content -->
+      <div class="p-8">
+        {% if cafe.google_rating %}
+          <div class="mb-6 flex items-center gap-2 text-yellow-600 font-semibold">
+            ⭐ {{ cafe.google_rating }} on Google
+          </div>
+        {% endif %}
+
+        <!-- Invite Form -->
+        <div class="border-t border-gray-200 pt-6">
+          <h2 class="text-2xl font-semibold text-gray-900 mb-3">
+            Invite friends to meet here ☕
+          </h2>
+          <p class="text-gray-600 mb-6 leading-relaxed">
+            Pick a time (up to 2 hours ahead) to send an invite to the global chat. 
+            Your friends can RSVP directly once it’s posted.
+          </p>
+
+          <form method="post" class="space-y-5">
+            {% csrf_token %}
+            <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+              <div class="flex flex-col">
+                <label for="id_scheduled_time" class="text-gray-700 font-medium mb-1">
+                  Meeting Time
+                </label>
+                <input type="datetime-local" 
+                       name="scheduled_time" 
+                       id="id_scheduled_time"
+                       class="border border-gray-300 rounded-md px-4 py-2 text-gray-800 focus:ring-2 focus:ring-gray-700 focus:outline-none"
+                       min="{{ now|date:'Y-m-d\\TH:i' }}"
+                       max="{{ max_time|date:'Y-m-d\\TH:i' }}"
+                       required>
+                <p class="text-xs text-gray-500 mt-1">
+                  Only times within the next 2 hours are valid.
+                </p>
+              </div>
+
+              <button type="submit"
+                      class="bg-gray-900 text-white px-8 py-3 rounded-xl font-semibold hover:bg-gray-800 active:scale-[0.98] transition-all shadow-sm">
+                Send Invite
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% block title %}Edit Review - {{ cafe.name }}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 py-8">
+  <a href="{% url 'cafes:cafe_detail' cafe.id %}" class="text-gray-600 hover:text-gray-900 mb-4 inline-block">← Back</a>
+
+  <div class="bg-white rounded-lg shadow p-6">
+    <h1 class="text-2xl font-bold mb-4">Edit your review for {{ cafe.name }}</h1>
+
+    <form method="post" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+
+      <!-- Review fields -->
+      <div class="mb-6">
+        {{ form.non_field_errors }}
+        <label class="block text-lg font-semibold mb-2" for="{{ form.text.id_for_label }}">Your Review</label>
+        {{ form.text|add_class:"w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900" }}
+        {% if form.text.errors %}<p class="text-red-600 text-sm mt-1">{{ form.text.errors.0 }}</p>{% endif %}
+      </div>
+
+      {% if form.rating %}
+      <div class="mb-6">
+        <label class="block text-lg font-semibold mb-2" for="{{ form.rating.id_for_label }}">Rating</label>
+        {{ form.rating }}
+      </div>
+      {% endif %}
+
+      <!-- Existing photos (can delete) -->
+      <div class="mb-6">
+        <h2 class="font-semibold mb-2">Existing photos</h2>
+        {{ formset.management_form }}
+        <div class="grid grid-cols-3 sm:grid-cols-4 gap-3">
+          {% for f in formset %}
+            <div class="relative border rounded-lg p-2">
+              {% if f.instance.image %}
+                <img src="{{ f.instance.image.url }}" class="w-full h-24 object-cover rounded">
+              {% endif %}
+              <label class="flex items-center gap-2 text-sm mt-2">
+                {{ f.DELETE }} <span>Remove</span>
+              </label>
+            </div>
+          {% endfor %}
+          {% if not formset.forms %}
+            <p class="text-sm text-gray-500">No photos yet.</p>
+          {% endif %}
+        </div>
+        {% for err in formset.non_form_errors %}
+          <p class="text-red-600 text-sm mt-1">{{ err }}</p>
+        {% endfor %}
+      </div>
+
+      <!-- Add new photos -->
+      <div class="mb-6">
+        <label class="block text-lg font-semibold mb-2" for="new_photos">Add new photos</label>
+        <div id="dropzone" class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+          <p class="text-gray-600 mb-3">Drag & drop images here, or</p>
+          <input id="new_photos" name="new_photos" type="file" accept="image/*" multiple class="hidden">
+          <button id="pickFiles" type="button"
+                  class="inline-flex items-center gap-2 border border-gray-900 text-gray-900 px-4 py-2 rounded-lg hover:bg-gray-100 font-semibold">
+            Choose images
+          </button>
+          <div id="photoPreview" class="mt-4 grid grid-cols-3 sm:grid-cols-4 gap-3"></div>
+          <p class="text-xs text-gray-500 mt-3">
+            Up to {{ MAX_FILES }} photos total, ≤ {{ MAX_SIZE_MB }} MB each.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex gap-3">
+        <button class="bg-gray-900 text-white px-6 py-3 rounded-lg hover:bg-gray-800 font-semibold" type="submit">Save changes</button>
+        <a href="{% url 'cafes:delete_review' cafe.id review.id %}" class="border border-red-600 text-red-700 px-6 py-3 rounded-lg hover:bg-red-50 font-semibold">Delete review</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+  const input = document.getElementById('new_photos');
+  const btn = document.getElementById('pickFiles');
+  const dz = document.getElementById('dropzone');
+  const preview = document.getElementById('photoPreview');
+  if (!input || !btn || !dz || !preview) return;
+
+  function toMB(n){ return (n/(1024*1024)).toFixed(1); }
+  function thumb(file, url){
+    const wrap = document.createElement('div');
+    wrap.className = 'relative w-24 h-24 rounded-lg overflow-hidden border border-gray-200';
+    const img = document.createElement('img');
+    img.src = url; img.className = 'w-full h-full object-cover';
+    const badge = document.createElement('div');
+    badge.textContent = `${toMB(file.size)} MB`;
+    badge.className = 'absolute right-1 bottom-1 text-[10px] bg-black/60 text-white px-1.5 py-0.5 rounded';
+    wrap.appendChild(img); wrap.appendChild(badge);
+    return wrap;
+  }
+  function handle(files){
+    preview.innerHTML = '';
+    const dt = new DataTransfer();
+    Array.from(files).forEach(f => {
+      const url = URL.createObjectURL(f);
+      preview.appendChild(thumb(f, url));
+      dt.items.add(f);
+    });
+    input.files = dt.files;
+  }
+  btn.addEventListener('click', () => input.click());
+  input.addEventListener('change', e => handle(e.target.files));
+  ['dragenter','dragover'].forEach(evt => dz.addEventListener(evt, e => { e.preventDefault(); dz.classList.add('bg-gray-50'); }));
+  ['dragleave','drop'].forEach(evt => dz.addEventListener(evt, e => { e.preventDefault(); dz.classList.remove('bg-gray-50'); }));
+  dz.addEventListener('drop', e => { if (e.dataTransfer?.files?.length) handle(e.dataTransfer.files); });
+});
+</script>
+{% endblock %}

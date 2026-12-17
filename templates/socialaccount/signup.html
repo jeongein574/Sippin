@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+    .signup-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 80vh;
+}
+.signup-card {
+  background: #fff;
+  padding: 2rem 3rem;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  text-align: center;
+}
+
+</style>
+<div class="signup-container">
+  <div class="signup-card">
+    <h2>Welcome to Sippin Local ☕</h2>
+    <p>You’re almost there! Please pick a username to complete your sign-up.</p>
+
+    <form method="post">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit" class="btn btn-primary">Finish Sign Up</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

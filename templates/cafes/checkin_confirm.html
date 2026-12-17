@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+
+{% block title %}Check-In Confirmed - Sippin{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto px-4 py-12 text-center">
+    <!-- Success Animation -->
+    <div class="mb-8">
+        <div class="text-6xl mb-4">✅</div>
+        <h1 class="text-3xl font-bold mb-2">CHECK-IN CONFIRMED!</h1>
+        <p class="text-gray-600">You're now checked in at {{ cafe.name }}</p>
+    </div>
+    
+    <!-- Café Info Card -->
+    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+        <h2 class="text-xl font-bold mb-2">{{ cafe.name }}</h2>
+        <p class="text-gray-600">{{ cafe.address }}</p>
+        <p class="text-sm text-gray-500 mt-2">
+            Checked in at {{ checkin.timestamp|date:"g:i A" }}
+        </p>
+    </div>
+    
+    <!-- Stats -->
+    <div class="bg-blue-50 border border-blue-200 rounded-lg p-6 mb-6">
+        <p class="text-lg font-semibold mb-2">Your Check-In Stats</p>
+        <div class="flex justify-center gap-8">
+            <div>
+                <div class="text-3xl font-bold text-blue-600">{{ total_checkins }}</div>
+                <div class="text-sm text-gray-600">Total Check-Ins</div>
+            </div>
+            <div>
+                <div class="text-3xl font-bold text-blue-600">{{ unique_cafes }}</div>
+                <div class="text-sm text-gray-600">Unique Cafés</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Actions -->
+    <div class="flex gap-4 justify-center">
+        <a href="{% url 'cafes:cafe_detail' cafe.id %}" 
+           class="bg-gray-900 text-white px-6 py-3 rounded-lg hover:bg-gray-800 font-semibold">
+            Back to {{ cafe.name }}
+        </a>
+        <a href="{% url 'cafes:map' %}" 
+           class="border border-gray-900 text-gray-900 px-6 py-3 rounded-lg hover:bg-gray-100 font-semibold">
+            Return to Map
+        </a>
+    </div>
+</div>
+{% endblock %}

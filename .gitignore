@@ -1,0 +1,17 @@
+accounts/__pycache__
+cafes/__pycache__
+chat/__pycache__
+sippin/__pycache__
+accounts/migrations/__pycache__
+cafes/migrations/__pycache__
+chat/migrations/__pycache__
+cafes/management/__pycache__
+accounts/migrations
+cafes/migrations
+chat/migrations
+media/
+.env
+db.sqlite3
+staticfiles
+db.sqlite3
+.venv

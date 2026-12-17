@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}Search Cafes - Sippin{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-gray-50">
+  <div class="max-w-7xl mx-auto px-4 py-8">
+
+    <!-- Header -->
+    <div class="mb-6">
+      <h1 class="text-4xl font-bold text-gray-900 mb-2">Find Your Next Cafe</h1>
+      <p class="text-lg text-gray-600">Filter by purpose, status, and price</p>
+    </div>
+
+    <!-- Filters Card -->
+    <div class="bg-white rounded-xl shadow-sm p-6 mb-6 border border-gray-200">
+      <form method="get" action="{% url 'cafes:search' %}">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+
+          <!-- Search Query -->
+          <div class="md:col-span-5">
+            <label class="block text-sm font-semibold text-gray-900 mb-2">Search</label>
+            <input
+              type="text"
+              name="q"
+              value="{{ query }}"
+              placeholder="Name or address..."
+              class="w-full border border-gray-300 rounded-lg p-3 focus:border-gray-900 focus:ring-2 focus:ring-gray-200 transition"
+            />
+          </div>
+
+          <!-- Purpose Filter -->
+          <div class="md:col-span-2">
+            <label class="block text-sm font-semibold text-gray-900 mb-2">Purpose</label>
+            <select
+              name="purpose"
+              class="w-full border border-gray-300 rounded-lg p-3 focus:border-gray-900 focus:ring-2 focus:ring-gray-200 transition"
+            >
+              <option value="" {% if not purpose %}selected{% endif %}>Any</option>
+              <option value="work" {% if purpose == "work" %}selected{% endif %}>💻 Work</option>
+              <option value="study" {% if purpose == "study" %}selected{% endif %}>📚 Study</option>
+              <option value="chat" {% if purpose == "chat" %}selected{% endif %}>👥 Chat</option>
+            </select>
+          </div>
+
+          <!-- Status Filter -->
+          <div class="md:col-span-2">
+            <label class="block text-sm font-semibold text-gray-900 mb-2">Status</label>
+            <select
+              name="status"
+              class="w-full border border-gray-300 rounded-lg p-3 focus:border-gray-900 focus:ring-2 focus:ring-gray-200 transition"
+            >
+              <option value="" {% if not status_filter %}selected{% endif %}>Any</option>
+              <option value="quiet" {% if status_filter == "quiet" %}selected{% endif %}>🔇 Quiet</option>
+              <option value="busy" {% if status_filter == "busy" %}selected{% endif %}>📢 Busy</option>
+            </select>
+          </div>
+
+          <!-- Price Filter -->
+          <div class="md:col-span-2">
+            <label class="block text-sm font-semibold text-gray-900 mb-2">Price</label>
+            <select
+              name="price"
+              class="w-full border border-gray-300 rounded-lg p-3 focus:border-gray-900 focus:ring-2 focus:ring-gray-200 transition"
+            >
+              <option value="" {% if not price %}selected{% endif %}>Any</option>
+              <option value="1" {% if price == "1" %}selected{% endif %}>$</option>
+              <option value="2" {% if price == "2" %}selected{% endif %}>$$</option>
+              <option value="3" {% if price == "3" %}selected{% endif %}>$$$</option>
+              <option value="4" {% if price == "4" %}selected{% endif %}>$$$$</option>
+            </select>
+          </div>
+
+          <!-- Apply Button -->
+          <div class="md:col-span-1 flex items-end">
+            <button type="submit"
+                    class="w-full bg-gray-900 text-white px-4 py-3 rounded-lg hover:bg-gray-800 font-semibold transition">
+              Apply
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Filters -->
+        {% if query or purpose or status_filter or price %}
+          <div class="mt-4 flex flex-wrap items-center gap-2">
+            <span class="text-sm text-gray-600 font-medium">Active:</span>
+            {% if query %}
+              <span class="px-3 py-1 bg-gray-100 text-gray-800 rounded-lg text-sm font-medium border border-gray-200">
+                "{{ query }}"
+              </span>
+            {% endif %}
+            {% if purpose %}
+              <span class="px-3 py-1 bg-gray-100 text-gray-800 rounded-lg text-sm font-medium border border-gray-200">
+                {{ purpose }}
+              </span>
+            {% endif %}
+            {% if status_filter %}
+              <span class="px-3 py-1 bg-gray-100 text-gray-800 rounded-lg text-sm font-medium border border-gray-200">
+                {{ status_filter }}
+              </span>
+            {% endif %}
+            {% if price %}
+              <span class="px-3 py-1 bg-gray-100 text-gray-800 rounded-lg text-sm font-medium border border-gray-200">
+                {% for _ in "x"|ljust:price|length %}${% endfor %}
+              </span>
+            {% endif %}
+            <a href="{% url 'cafes:search' %}" 
+               class="ml-2 text-sm text-gray-600 hover:text-gray-900 font-medium underline">
+              Clear
+            </a>
+          </div>
+        {% endif %}
+      </form>
+    </div>
+
+    <!-- Results -->
+    {% if cafes %}
+      <div class="mb-6">
+        <div class="flex items-center justify-between">
+          <h2 class="text-2xl font-bold text-gray-900">Search Results</h2>
+          <a href="{% url 'cafes:map' %}" class="text-gray-600 hover:text-gray-900 text-sm font-medium">
+            View on Map →
+          </a>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {% for cafe in cafes %}
+        <a href="{% url 'cafes:cafe_detail' cafe.id %}" 
+           class="block bg-white rounded-lg shadow hover:shadow-lg transition-all duration-300 overflow-hidden group">
+            
+            <!-- Mini Photo -->
+            <div class="relative h-32 bg-gray-200">
+                {% if cafe.photo_url %}
+                    <img src="{{ cafe.photo_url }}" 
+                         alt="{{ cafe.name }}"
+                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                {% else %}
+                    <div class="w-full h-full bg-gradient-to-br from-amber-50 to-orange-100 flex items-center justify-center">
+                        <span class="text-4xl">☕</span>
+                    </div>
+                {% endif %}
+                
+                <!-- Distance Badge -->
+                {% if cafe.distance %}
+                <div class="absolute bottom-2 right-2">
+                    <span class="bg-white/90 backdrop-blur-sm text-gray-900 text-xs font-semibold px-2 py-1 rounded-full shadow">
+                        {{ cafe.distance|floatformat:1 }} mi
+                    </span>
+                </div>
+                {% endif %}
+            </div>
+            
+            <!-- Content -->
+            <div class="p-4">
+                <h3 class="font-bold text-gray-900 mb-1 line-clamp-1">{{ cafe.name }}</h3>
+                <p class="text-xs text-gray-600 mb-2 line-clamp-1">{{ cafe.address|truncatewords:4 }}</p>
+                
+                <div class="flex items-center justify-between">
+                    {% if cafe.google_rating %}
+                        <span class="text-sm font-medium text-gray-700">
+                            ⭐ {{ cafe.google_rating }}
+                        </span>
+                    {% else %}
+                        <span class="text-sm text-gray-400">
+                            No ratings yet
+                        </span>
+                    {% endif %}
+                    
+                    {% if cafe.distance %}
+                        <span class="text-xs font-medium text-gray-600">
+                            📍 {{ cafe.distance|floatformat:1 }} mi
+                        </span>
+                    {% endif %}
+                </div>
+            </div>
+        </a>
+        {% endfor %}
+      </div>
+      
+    {% else %}
+      <div class="bg-white rounded-xl shadow-sm p-12 text-center border border-gray-200">
+        <span class="text-5xl mb-4 block">🔍</span>
+        <h3 class="text-xl font-bold text-gray-900 mb-2">No cafes found</h3>
+        <p class="text-gray-600 mb-6">Try adjusting your search criteria</p>
+        <a href="{% url 'cafes:search' %}" 
+           class="inline-block bg-gray-900 text-white font-semibold py-3 px-6 rounded-lg hover:bg-gray-800 transition">
+          Reset filters
+        </a>
+      </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}

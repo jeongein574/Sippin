@@ -1,0 +1,206 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="min-h-screen bg-gradient-to-b from-gray-50 to-white">
+    <div class="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+        
+        <!-- Hero Section -->
+        <div class="text-center mb-12">
+            <h1 class="text-4xl font-bold text-gray-900 mb-3">
+                Discover Your Perfect Coffee Spot
+            </h1>
+            <p class="text-lg text-gray-600 max-w-2xl mx-auto">
+                Find cafes that match your vibe, whether you're working, relaxing, or catching up with friends
+            </p>
+        </div>
+
+<!-- Personalized Picks Section -->
+{% if ai_recommendations %}
+<div class="mb-12">
+    <div class="flex items-center justify-between mb-6">
+        <h2 class="text-2xl font-bold text-gray-900">Picked For You</h2>
+        <span class="text-sm text-gray-500">Based on your preferences</span>
+    </div>
+    
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for item in ai_recommendations %}
+        <div class="bg-white rounded-xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden group">
+            <!-- Cafe Photo -->
+            <div class="relative h-48 bg-gray-200 overflow-hidden">
+                {% if item.cafe.photo_url %}
+                    <img src="{{ item.cafe.photo_url }}" 
+                         alt="{{ item.cafe.name }}"
+                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                {% else %}
+                    <div class="w-full h-full bg-gradient-to-br from-amber-100 to-orange-200 flex items-center justify-center">
+                        <span class="text-6xl">☕</span>
+                    </div>
+                {% endif %}
+                
+                <!-- Rating Badge -->
+                {% if item.cafe.google_rating %}
+                <div class="absolute top-3 right-3 bg-gray-100 text-gray-900 text-sm font-medium px-3 py-1 rounded-full shadow-md">
+                    ⭐ {{ item.cafe.google_rating }}
+                </div>
+                {% endif %}
+                
+                <!-- Distance Badge -->
+                {% if item.distance %}
+                <div class="absolute top-3 left-3 bg-gray-100 text-gray-900 text-sm font-medium px-3 py-1 rounded-full shadow-md">
+                    📍 {{ item.distance|floatformat:1 }} mi
+                </div>
+                {% endif %}
+                
+                <!-- Match Score Badge -->
+                {% if item.match_score %}
+                <div class="absolute bottom-3 right-3">
+                    <span class="bg-white/90 backdrop-blur-sm text-gray-900 text-xs font-bold px-3 py-1 rounded-full">
+                        {{ item.match_score }}% Match
+                    </span>
+                </div>
+                {% endif %}
+            </div>
+            
+            <!-- Content -->
+            <div class="p-5">
+                <!-- Cafe Name -->
+                <h3 class="text-xl font-bold text-gray-900 mb-2 line-clamp-1">
+                    {{ item.cafe.name }}
+                </h3>
+                
+                <!-- Address -->
+                <p class="text-sm text-gray-600 mb-3 line-clamp-1">
+                    📍 {{ item.cafe.address }}
+                </p>
+                
+                <!-- Why We Picked This -->
+                <div class="bg-gray-100 border border-gray-300 rounded-lg p-3 mb-4">
+                    <p class="text-xs font-semibold text-gray-800 mb-1">Why this matches you:</p>
+                    <p class="text-sm text-gray-700 line-clamp-2">
+                        {{ item.reason }}
+                    </p>
+                </div>
+                
+                <!-- View Button -->
+                <a href="{% url 'cafes:cafe_detail' item.cafe.id %}" 
+                   class="block w-full text-center bg-gray-900 text-white font-semibold py-2.5 px-4 rounded-lg hover:bg-gray-800 transition">
+                    View Details
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% elif user.is_authenticated and not user_has_location %}
+<!-- User needs to set location -->
+<div class="mb-12 bg-blue-50 border border-blue-200 rounded-xl p-8 text-center">
+    <span class="text-5xl mb-4 block">📍</span>
+    <h3 class="text-xl font-bold text-gray-900 mb-2">Set Your Location for Personalized Recommendations</h3>
+    <p class="text-gray-600 mb-4">We need your location to find the perfect cafes near you and give you AI-powered recommendations</p>
+    <a href="{% url 'accounts:onboarding' %}" class="inline-block bg-blue-600 text-white font-semibold py-2 px-6 rounded-lg hover:bg-blue-700 transition">
+        Complete Setup
+    </a>
+</div>
+{% elif user.is_authenticated and user_has_location %}
+<!-- User has location but no recommendations yet -->
+<div class="mb-12 bg-amber-50 border border-amber-200 rounded-xl p-8 text-center">
+    <span class="text-5xl mb-4 block">🔍</span>
+    <h3 class="text-xl font-bold text-gray-900 mb-2">Looking for Perfect Matches...</h3>
+    <p class="text-gray-600 mb-4">We're analyzing cafes that match your vibe. Check out the cafes below in the meantime!</p>
+</div>
+{% endif %}
+
+
+        <!-- All Cafes Section -->
+        <div class="mt-12">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-2xl font-bold text-gray-900">
+                    {% if user_has_location %}Explore Nearby{% else %}Explore Cafes{% endif %}
+                </h2>
+                <a href="{% url 'cafes:map' %}" class="text-gray-600 hover:text-gray-900 text-sm font-medium">
+                    View on Map →
+                </a>
+            </div>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {% for cafe in recent_cafes %}
+                <a href="{% url 'cafes:cafe_detail' cafe.id %}" 
+                   class="block bg-white rounded-lg shadow hover:shadow-lg transition-all duration-300 overflow-hidden group">
+                    
+                    <!-- Mini Photo -->
+                    <div class="relative h-32 bg-gray-200">
+                        {% if cafe.photo_url %}
+                            <img src="{{ cafe.photo_url }}" 
+                                 alt="{{ cafe.name }}"
+                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        {% else %}
+                            <div class="w-full h-full bg-gradient-to-br from-amber-50 to-orange-100 flex items-center justify-center">
+                                <span class="text-4xl">☕</span>
+                            </div>
+                        {% endif %}
+                        
+                        <!-- Distance Badge -->
+                        {% if cafe.distance %}
+                        <div class="absolute bottom-2 right-2">
+                            <span class="bg-white/90 backdrop-blur-sm text-gray-900 text-xs font-semibold px-2 py-1 rounded-full shadow">
+                                {{ cafe.distance|floatformat:1 }} mi
+                            </span>
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Content -->
+                    <div class="p-4">
+                        <h3 class="font-bold text-gray-900 mb-1 line-clamp-1">{{ cafe.name }}</h3>
+                        <p class="text-xs text-gray-600 mb-2 line-clamp-1">{{ cafe.address|truncatewords:4 }}</p>
+                        
+                        <div class="flex items-center justify-between">
+                            {% if cafe.google_rating %}
+                                <span class="text-sm font-medium text-gray-700">
+                                    ⭐ {{ cafe.google_rating }}
+                                </span>
+                            {% else %}
+                                <span class="text-sm text-gray-400">
+                                    No ratings yet
+                                </span>
+                            {% endif %}
+                            
+                            {% if cafe.distance %}
+                                <span class="text-xs font-medium text-gray-600">
+                                    📍 {{ cafe.distance|floatformat:1 }} mi
+                                </span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </a>
+                {% empty %}
+                <div class="col-span-4 text-center py-12">
+                    <span class="text-6xl mb-4 block">☕</span>
+                    <p class="text-gray-500 text-lg mb-4">No cafes available yet</p>
+                    <a href="{% url 'cafes:map' %}" class="text-gray-900 font-medium hover:underline">
+                        Explore the map to discover cafes →
+                    </a>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        
+        <!-- CTA Section -->
+        {% if not user.is_authenticated %}
+        <div class="mt-16 bg-gradient-to-r from-gray-900 to-gray-800 rounded-2xl p-8 text-center">
+            <h2 class="text-3xl font-bold text-white mb-3">
+                Start Your Coffee Journey
+            </h2>
+            <p class="text-gray-300 mb-6 max-w-2xl mx-auto">
+                Sign up to get personalized cafe recommendations based on your vibe preferences, save your favorites, and connect with the coffee community
+            </p>
+            <a href="{% url 'account_login' %}" 
+               class="inline-block bg-white text-gray-900 font-bold py-3 px-8 rounded-lg hover:bg-gray-100 transition">
+                Get Started
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

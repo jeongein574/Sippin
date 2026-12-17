@@ -1,0 +1,63 @@
+name: Deploy Django App to EC2
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    name: Deploy to EC2
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/ec2_key.pem
+          chmod 600 ~/.ssh/ec2_key.pem
+          ssh-keyscan -H ${{ secrets.EC2_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Deploy to EC2
+        run: |
+          ssh -i ~/.ssh/ec2_key.pem -o StrictHostKeyChecking=no ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << 'EOF'
+          echo "Switching to django user..."
+          sudo -u django -H bash << 'SCRIPT'
+
+          echo "--------------------------"
+          cd /srv/django/app
+          echo "Pulling latest code..."
+          git pull origin main
+          echo "--------------------------"
+
+          echo "Activating virtual environment"
+          source /srv/django/app/.venv/bin/activate
+          echo "--------------------------"
+          
+          echo "Installing dependencies"
+          pip install -r requirements.txt
+          echo "--------------------------"
+          
+          echo "Applying migrations"
+          bash /srv/django/app/migrations.sh
+          echo "--------------------------"
+
+          echo "Collecting static files"
+          python manage.py collectstatic --noinput
+          echo "--------------------------"
+
+          echo "Exiting virtual environment"
+          deactivate
+          exit
+          SCRIPT
+
+          echo "--------------------------"
+          echo "Restarting services"
+          bash /srv/django/restart_services.sh
+          echo "--------------------------"
+
+          echo "Deployment complete!"
+          EOF

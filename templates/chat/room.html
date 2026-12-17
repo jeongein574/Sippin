@@ -1,0 +1,299 @@
+{% extends 'base.html' %}
+
+{% block title %}Chat Lounge - Sippin{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 py-8" data-room="{{ room_name }}">
+    <h1 class="text-4xl font-bold mb-2 uppercase">Chat Lounge</h1>
+    <p class="text-gray-600 mb-6">
+        Share quick updates with fellow café explorers. Messages older than {{ retention_hours }} hours disappear automatically.
+    </p>
+
+    <div id="chat-alert" class="hidden mb-4 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700"></div>
+
+    <div id="reply-banner" class="hidden mb-4 rounded-md border border-blue-300 bg-blue-50 px-4 py-3 text-sm text-blue-700 flex items-center justify-between">
+        <div>
+            <p class="font-semibold">Replying to <span id="reply-recipient"></span></p>
+            <p id="reply-preview" class="text-xs text-blue-600"></p>
+        </div>
+        <button id="reply-clear" class="text-sm font-semibold text-blue-700 hover:text-blue-900">Cancel</button>
+    </div>
+
+    <div id="chat-container" class="bg-white rounded-lg shadow-md">
+        <div id="chat-messages" class="h-96 overflow-y-auto border-b border-gray-200 p-4 space-y-4">
+            {% for message in recent_messages %}
+            <div class="message-entry border border-gray-200 rounded-lg p-3" data-message-id="{{ message.id }}">
+                {% if message.parent_id %}
+                <div class="mb-2 rounded bg-gray-100 px-3 py-2 text-xs text-gray-600">
+                    Replying to {{ message.parent_sender|default:"someone" }}:
+                    <span class="italic">{{ message.parent_content|truncatechars:80 }}</span>
+                </div>
+                {% endif %}
+                <div class="flex items-center justify-between mb-1">
+                    <span class="font-semibold uppercase text-gray-800">{{ message.sender }}</span>
+                    <span class="text-xs text-gray-500" data-timestamp="{{ message.timestamp }}">{{ message.timestamp }}</span>
+                </div>
+                <p class="text-gray-700 whitespace-pre-line">{{ message.content }}</p>
+                <div class="mt-2 text-right">
+                    <button class="reply-button text-xs font-semibold text-gray-500 hover:text-gray-700" data-reply-id="{{ message.id }}">
+                        Reply
+                    </button>
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-center text-gray-400">No messages yet. Start the conversation!</p>
+            {% endfor %}
+        </div>
+
+        <form id="chat-form" class="p-4 space-y-4">
+            <textarea id="chat-input" rows="3" maxlength="1000" class="w-full rounded-md border border-gray-300 px-4 py-2 focus:border-gray-500 focus:outline-none focus:ring-2 focus:ring-gray-400" placeholder="Share a thought, review, or a joke with the room..." required></textarea>
+            <div class="flex items-center justify-between">
+                <p class="text-xs text-gray-500">Only messages from the past {{ retention_hours }} hours are visible.</p>
+                <button type="submit" class="bg-gray-900 text-white px-6 py-2 rounded-md font-semibold hover:bg-gray-800">Send</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script id="chat-initial-data" type="application/json">
+    {
+        "room": "{{ room_name }}",
+        "retention_hours": {{ retention_hours }},
+        "messages": [{% for message in recent_messages %}
+            {
+                "id": {{ message.id }},
+                "room": "{{ message.room }}",
+                "content": "{{ message.content|escapejs }}",
+                "sender": "{{ message.sender|escapejs }}",
+                "timestamp": "{{ message.timestamp }}",
+                "parent_id": {% if message.parent_id %}{{ message.parent_id }}{% else %}null{% endif %},
+                "parent_sender": {% if message.parent_sender %}"{{ message.parent_sender|escapejs }}"{% else %}null{% endif %},
+                "parent_content": {% if message.parent_content %}"{{ message.parent_content|escapejs }}"{% else %}null{% endif %}
+            }{% if not forloop.last %},{% endif %}{% endfor %}
+        ]
+    }
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+    const dataNode = document.getElementById('chat-initial-data');
+    const initialData = dataNode ? JSON.parse(dataNode.textContent || '{}') : {};
+    const messagesContainer = document.getElementById('chat-messages');
+    const form = document.getElementById('chat-form');
+    const input = document.getElementById('chat-input');
+    const alertNode = document.getElementById('chat-alert');
+    const replyBanner = document.getElementById('reply-banner');
+    const replyRecipient = document.getElementById('reply-recipient');
+    const replyPreview = document.getElementById('reply-preview');
+    const replyClear = document.getElementById('reply-clear');
+
+    let replyToId = null;
+    const renderedIds = new Set();
+
+    messagesContainer.querySelectorAll('[data-message-id]').forEach((node) => {
+        const id = Number(node.dataset.messageId);
+        if (id) {
+            renderedIds.add(id);
+            const timeNode = node.querySelector('[data-timestamp]');
+            if (timeNode) {
+                timeNode.textContent = formatTime(timeNode.dataset.timestamp);
+            }
+        }
+    });
+
+    function formatTime(isoString) {
+        const date = new Date(isoString);
+        if (Number.isNaN(date.getTime())) {
+            return isoString;
+        }
+        return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function showAlert(message) {
+        alertNode.textContent = message;
+        alertNode.classList.remove('hidden');
+        setTimeout(() => alertNode.classList.add('hidden'), 4000);
+    }
+
+    function clearReply() {
+        replyToId = null;
+        replyBanner.classList.add('hidden');
+    }
+
+    const setReply = (message) => {
+        replyToId = message.id;
+        replyRecipient.textContent = message.sender || 'someone';
+        replyPreview.textContent = message.content.length > 100 ? message.content.slice(0, 100) + '…' : message.content;
+        replyBanner.classList.remove('hidden');
+    };
+
+    const createMessageElement = (message) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'message-entry border border-gray-200 rounded-lg p-3';
+        wrapper.dataset.messageId = message.id;
+
+        if (message.parent_id) {
+            const parentBlock = document.createElement('div');
+            parentBlock.className = 'mb-2 rounded bg-gray-100 px-3 py-2 text-xs text-gray-600';
+            parentBlock.innerHTML = `Replying to ${message.parent_sender || 'someone'}: <span class="italic"></span>`;
+            parentBlock.querySelector('span').textContent = message.parent_content || '';
+            wrapper.appendChild(parentBlock);
+        }
+
+        const header = document.createElement('div');
+        header.className = 'flex items-center justify-between mb-1';
+
+        const sender = document.createElement('span');
+        sender.className = 'font-semibold uppercase text-gray-800';
+        sender.textContent = message.sender;
+
+        const timestamp = document.createElement('span');
+        timestamp.className = 'text-xs text-gray-500';
+        timestamp.dataset.timestamp = message.timestamp;
+        timestamp.textContent = formatTime(message.timestamp);
+
+        header.appendChild(sender);
+        header.appendChild(timestamp);
+        wrapper.appendChild(header);
+
+        const body = document.createElement('p');
+        body.className = 'text-gray-700 whitespace-pre-line';
+        body.textContent = message.content;
+        wrapper.appendChild(body);
+
+        const actions = document.createElement('div');
+        actions.className = 'mt-2 text-right';
+        const replyBtn = document.createElement('button');
+        replyBtn.className = 'reply-button text-xs font-semibold text-gray-500 hover:text-gray-700';
+        replyBtn.dataset.replyId = message.id;
+        replyBtn.type = 'button';
+        replyBtn.textContent = 'Reply';
+        actions.appendChild(replyBtn);
+        wrapper.appendChild(actions);
+
+        return wrapper;
+    };
+
+    const renderMessage = (message) => {
+        if (!message || renderedIds.has(message.id)) return;
+        renderedIds.add(message.id);
+        const node = createMessageElement(message);
+        messagesContainer.appendChild(node);
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    };
+
+    function renderInviteCard(message) {
+        const invite = message.invite;
+        const wrapper = document.createElement('div');
+        wrapper.className = 'invite-card border border-gray-300 rounded-lg p-4 bg-yellow-50';
+        wrapper.dataset.inviteId = invite.id;
+
+        wrapper.innerHTML = `
+            <p class="text-sm text-gray-800 mb-2">
+                ☕ <b>${invite.host}</b> invited everyone to 
+                <b>${invite.cafe_name}</b> at ${invite.scheduled_time}.
+            </p>
+            <div class="flex gap-2 mb-2">
+                <button class="join-btn bg-green-600 hover:bg-green-700 text-white text-xs font-semibold px-3 py-1 rounded" data-id="${invite.id}">I'm in!</button>
+                <button class="decline-btn bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-3 py-1 rounded" data-id="${invite.id}">Can't make it</button>
+            </div>
+            <p class="participants text-xs text-gray-700">
+                Going: <span>${invite.participants.length ? invite.participants.join(', ') : 'No one yet'}</span>
+            </p>
+        `;
+        messagesContainer.appendChild(wrapper);
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+
+    function updateInviteRSVP(invite) {
+        const card = document.querySelector(`.invite-card[data-invite-id="${invite.id}"]`);
+        if (!card) return;
+
+        const list = invite.participants.length ? invite.participants.join(', ') : 'No one yet';
+        card.querySelector('.participants span').textContent = list;
+    }
+
+    const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
+    const socketUrl = `${protocol}://${window.location.host}/ws/chat/${encodeURIComponent(initialData.room || 'lounge')}/`;
+    const chatSocket = new WebSocket(socketUrl);
+
+    chatSocket.onmessage = (event) => {
+        try {
+            const data = JSON.parse(event.data);
+
+            if (data.type === 'chat.message' && !data.message.type) {
+                renderMessage(data.message);
+            } else if (data.message && data.message.type === 'invite') {
+                renderInviteCard(data.message);
+            } else if (data.message && data.message.type === 'rsvp_update') {
+                updateInviteRSVP(data.message.invite);
+            } else if (data.type === 'chat.error') {
+                showAlert(data.error || 'Something went wrong.');
+            }
+        } catch (error) {
+            console.error('Error parsing message', error);
+        }
+    };
+
+    chatSocket.onclose = () => {
+        showAlert('Chat connection closed. Please refresh the page to reconnect.');
+    };
+
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        chatSocket.send(JSON.stringify({
+            action: 'send_message',
+            content: text,
+            parent_id: replyToId,
+        }));
+        input.value = '';
+        clearReply();
+    });
+
+    messagesContainer.addEventListener('click', (event) => {
+        const target = event.target;
+        if (target && target.matches('button.reply-button')) {
+            const messageId = target.dataset.replyId;
+            const messageNode = messagesContainer.querySelector(`[data-message-id="${messageId}"]`);
+            if (messageNode) {
+                const sender = messageNode.querySelector('.font-semibold').textContent;
+                const content = messageNode.querySelector('.text-gray-700').textContent;
+                setReply({ id: Number(messageId), sender, content });
+            }
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (e.target.classList.contains('join-btn') || e.target.classList.contains('decline-btn')) {
+            const id = e.target.dataset.id;
+            const action = e.target.classList.contains('join-btn') ? 'join' : 'decline';
+
+            fetch(`/invite/${id}/rsvp/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken'),
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                },
+                body: `action=${action}`
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'ok') {
+                    updateInviteRSVP(data.invite);
+                }
+            })
+            .catch(err => console.error('RSVP failed:', err));
+        }
+    });
+
+    replyClear.addEventListener('click', (event) => {
+        event.preventDefault();
+        clearReply();
+    });
+})();
+</script>
+{% endblock %}

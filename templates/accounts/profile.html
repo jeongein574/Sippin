@@ -1,0 +1,267 @@
+{% extends 'base.html' %}
+
+{% block title %}My Profile - Sippin{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8">
+    <!-- Page Header -->
+    <h1 class="text-4xl font-bold mb-8">MY PROFILE</h1>
+    
+    <!-- User Info Card -->
+    <div class="bg-white rounded-lg shadow-lg p-8 mb-6">
+        <div class="flex items-center gap-6">
+            <!-- Profile Picture -->
+             
+            <!-- Display profile pic depending on user profile -->
+            {% if user.profile_picture %} 
+            <img
+                id="id_user_picture"
+                src="{{ user.profile_picture.url }}"
+                alt="Profile picture"
+                class="w-24 h-24 rounded-full object-cover object-center"
+            >
+            {% else %}
+            <!-- Initials circle (fallback) -->
+            <div class="w-24 h-24 bg-gray-300 rounded-full flex items-center justify-center text-white text-3xl font-bold">
+                {{ user.email.0|upper }}
+            </div>
+            {% endif %}
+            
+            <!-- User Details -->
+            <div class="flex-1">
+                <h2 class="text-2xl font-bold mb-1">{{ user.username }}</h2>
+                <p class="text-gray-600 mb-2">{{ user.email }}</p>
+                <p class="text-sm text-gray-500">Member since {{ user.date_joined|date:"F Y" }}</p>
+            </div>
+            
+            <!-- Edit Profile Button -->
+            <div>
+                <a href="{% url 'accounts:edit_preferences' %}" 
+                   class="bg-gray-900 text-white px-6 py-3 rounded-lg hover:bg-gray-800 font-semibold">
+                    ⚙️ Edit Profile
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <!-- User Preferences -->
+    {% if preferences %}
+    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+        <h2 class="text-2xl font-bold mb-4">YOUR PREFERENCES</h2>
+        
+        <div class="grid md:grid-cols-2 gap-6">
+            <!-- Primary Activity -->
+            <div class="bg-gray-100 rounded-lg p-4 border border-gray-300">
+                <p class="text-sm text-gray-600 mb-1">Primary Activity</p>
+                <p class="text-lg font-semibold capitalize">
+                    {% if preferences.primary_activity == 'work' %}💼 Work
+                    {% elif preferences.primary_activity == 'study' %}📚 Study
+                    {% elif preferences.primary_activity == 'chat' %}💬 Chat
+                    {% elif preferences.primary_activity == 'read' %}📖 Read
+                    {% else %}{{ preferences.primary_activity }}{% endif %}
+                </p>
+            </div>
+            
+            <!-- Noise Preference -->
+            <div class="bg-gray-100 rounded-lg p-4 border border-gray-300">
+                <p class="text-sm text-gray-600 mb-1">Noise Preference</p>
+                <p class="text-lg font-semibold capitalize">
+                    {% if preferences.noise_preference == 'quiet' %}🔇 Quiet
+                    {% elif preferences.noise_preference == 'moderate' %}🔉 Moderate
+                    {% elif preferences.noise_preference == 'busy' %}📢 Busy
+                    {% else %}{{ preferences.noise_preference }}{% endif %}
+                </p>
+            </div>
+
+            <!-- WiFi Importance -->
+            <div class="bg-gray-100 rounded-lg p-4 border border-gray-300">
+                <p class="text-sm text-gray-600 mb-1">WiFi Importance</p>
+                <p class="text-lg font-semibold capitalize">
+                    {% if preferences.wifi_importance == 'high' %}📶 Essential
+                    {% elif preferences.wifi_importance == 'medium' %}📶 Nice to Have
+                    {% elif preferences.wifi_importance == 'low' %}📵 Don't Care
+                    {% else %}{{ preferences.wifi_importance|title }}{% endif %}
+                </p>
+            </div>
+            
+            <!-- Seating Preference -->
+            <div class="bg-gray-100 rounded-lg p-4 border border-gray-300">
+                <p class="text-sm text-gray-600 mb-1">Seating Preference</p>
+                <p class="text-lg font-semibold capitalize">
+                    {% if preferences.seating_preference == 'individual' %}🪑 Individual
+                    {% elif preferences.seating_preference == 'communal' %}🪑 Communal
+                    {% elif preferences.seating_preference == 'any' %}✨ Any
+                    {% else %}{{ preferences.seating_preference|title }}{% endif %}
+                </p>
+            </div>
+
+            <!-- Ambiance (spans 2 columns if it exists) -->
+            {% if preferences.ambiance_preference %}
+            <div class="bg-gray-100 rounded-lg p-4 border border-gray-300 md:col-span-2">
+                <p class="text-sm text-gray-600 mb-1">Ideal Vibe</p>
+                <p class="text-gray-800 leading-relaxed">{{ preferences.ambiance_preference }}</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="bg-gray-100 border border-gray-300 rounded-lg p-6 mb-6">
+        <p class="text-gray-800 mb-2">⚠️ You haven't completed your preferences yet!</p>
+        <a href="{% url 'accounts:onboarding' %}" class="text-gray-900 underline font-semibold">
+            Complete Onboarding →
+        </a>
+    </div>
+    {% endif %}
+    
+    <!-- Stats Overview -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6 max-w-5xl mx-auto">
+        <div class="bg-white rounded-lg shadow-lg p-6 text-center hover:shadow-xl transition">
+            <div class="text-4xl font-bold text-gray-800 mb-2">{{ checkins_count }}</div>
+            <div class="text-sm text-gray-600 font-medium">Total Check-Ins</div>
+        </div>
+        
+        <div class="bg-white rounded-lg shadow-lg p-6 text-center hover:shadow-xl transition">
+            <div class="text-4xl font-bold text-gray-800 mb-2">{{ reviews_count }}</div>
+            <div class="text-sm text-gray-600 font-medium">Reviews Written</div>
+        </div>
+        
+        <div class="bg-white rounded-lg shadow-lg p-6 text-center hover:shadow-xl transition">
+            <div class="text-4xl font-bold text-gray-800 mb-2">{{ favorites.count }}</div>
+            <div class="text-sm text-gray-600 font-medium">Favorite Cafés</div>
+        </div>
+    </div>
+    
+    <!-- Check-In History -->
+    <div class="bg-white rounded-lg shadow-lg p-8 mb-6">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold">CHECK-IN HISTORY</h2>
+            {% if checkins_count > 0 %}
+            <span class="text-sm text-gray-500">{{ checkins_count }} total check-ins</span>
+            {% endif %}
+        </div>
+        
+        {% if user.checkins.all %}
+        <div class="space-y-4">
+            {% for checkin in user.checkins.all|slice:":10" %}
+            <div class="flex justify-between items-center border-b pb-3 hover:bg-gray-50 p-3 rounded transition">
+                <div class="flex-1">
+                    <a href="{% url 'cafes:cafe_detail' checkin.cafe.id %}" 
+                       class="font-semibold hover:underline text-lg">
+                        {{ checkin.cafe.name }}
+                    </a>
+                    <p class="text-sm text-gray-600">{{ checkin.cafe.address|truncatewords:8 }}</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-sm font-medium text-gray-700">{{ checkin.timestamp|date:"M d, Y" }}</p>
+                    <p class="text-xs text-gray-500">{{ checkin.timestamp|time:"g:i A" }}</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        
+        {% if user.checkins.count > 10 %}
+        <div class="text-center mt-6 pt-4 border-t">
+            <p class="text-sm text-gray-500">
+                Showing 10 most recent check-ins
+            </p>
+        </div>
+        {% endif %}
+        
+        {% else %}
+        <div class="text-center py-12">
+            <div class="text-6xl mb-4">📍</div>
+            <p class="text-gray-500 text-lg mb-4">No check-ins yet</p>
+            <p class="text-gray-400 mb-6">Visit a café and check in to start tracking your visits!</p>
+            <a href="{% url 'cafes:map' %}" 
+               class="inline-block bg-gray-900 text-white px-6 py-3 rounded-lg hover:bg-gray-800 font-semibold">
+                Find Cafés
+            </a>
+        </div>
+        {% endif %}
+    </div>
+    
+    <!-- Favorite Cafés -->
+    <div class="bg-white rounded-lg shadow-lg p-8 mb-6">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold">FAVORITE CAFÉS</h2>
+            {% if favorites.count > 0 %}
+            <span class="text-sm text-gray-500">{{ favorites.count }} favorites</span>
+            {% endif %}
+        </div>
+        
+        {% if favorites %}
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {% for favorite in favorites|slice:":6" %}
+            <div class="border rounded-lg p-4 hover:shadow-lg transition">
+                <a href="{% url 'cafes:cafe_detail' favorite.cafe.id %}" class="block">
+                    <h3 class="font-bold mb-1">{{ favorite.cafe.name }}</h3>
+                    <p class="text-sm text-gray-600 mb-2">{{ favorite.cafe.address|truncatewords:5 }}</p>
+                    {% if favorite.cafe.google_rating %}
+                    <p class="text-sm">⭐ {{ favorite.cafe.google_rating }}</p>
+                    {% endif %}
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+        
+        {% if favorites.count > 6 %}
+        <p class="text-center mt-4 text-sm text-gray-500">
+            Showing 6 of {{ favorites.count }} favorites
+        </p>
+        {% endif %}
+        
+        {% else %}
+        <div class="text-center py-12">
+            <div class="text-6xl mb-4">❤️</div>
+            <p class="text-gray-500 text-lg mb-4">No favorite cafés yet</p>
+            <p class="text-gray-400 mb-6">Add cafés to your favorites to keep track of places you love!</p>
+            <a href="{% url 'cafes:map' %}" 
+               class="inline-block bg-gray-900 text-white px-6 py-3 rounded-lg hover:bg-gray-800 font-semibold">
+                Explore Cafés
+            </a>
+        </div>
+        {% endif %}
+    </div>
+    
+    <!-- Recent Reviews -->
+    <div class="bg-white rounded-lg shadow-lg p-8">
+        <h2 class="text-2xl font-bold mb-1">RECENT REVIEWS</h2>
+        <h3 class="text-gray-500 text-m font-medium mb-6"> Click on your review to edit</h3>
+        
+        {% if user.reviews.all %}
+        <div class="space-y-4">
+            {% for review in user.reviews.all|slice:":5" %}
+            <div class="border-b pb-4">
+                <div class="flex justify-between items-start mb-2">
+                    <a href="{% url 'cafes:cafe_detail' review.cafe.id %}" 
+                       class="font-semibold hover:underline">
+                        {{ review.cafe.name }}
+                    </a>
+                    <span class="text-sm text-gray-500">{{ review.created_at|date:"M d, Y" }}</span>
+                </div>
+
+                <a href="{% url 'cafes:edit_review' review.cafe.id review.id %}" 
+                    class="text-gray-700 hover:text-gray-900 hover:underline block">
+                        {{ review.text|truncatewords:30 }}
+                </a>
+
+            </div>
+            {% endfor %}
+        </div>
+        
+        {% if user.reviews.count > 5 %}
+        <p class="text-center mt-4 text-sm text-gray-500">
+            Showing 5 most recent reviews of {{ reviews_count }} total
+        </p>
+        {% endif %}
+        
+        {% else %}
+        <div class="text-center py-12">
+            <div class="text-6xl mb-4">💬</div>
+            <p class="text-gray-500 text-lg mb-4">No reviews yet</p>
+            <p class="text-gray-400 mb-6">Share your experiences by writing reviews for cafés you've visited!</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

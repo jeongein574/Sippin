@@ -1,0 +1,354 @@
+{% extends 'base.html' %}
+
+{% block title %}Café Map - Sippin{% endblock %}
+
+{% block extra_css %}
+<!-- Leaflet CSS for the interactive map -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" 
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" 
+      crossorigin=""/>
+<style>
+    /* Map container styling */
+    #map { 
+        height: 600px; 
+        border-radius: 8px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    
+    /* Style for map popup content */
+    .cafe-popup {
+        text-align: center;
+        min-width: 150px;
+    }
+    
+    .cafe-popup h3 {
+        margin: 0 0 8px 0;
+        font-size: 14px;
+    }
+    
+    .cafe-popup p {
+        margin: 4px 0;
+        font-size: 11px;
+        color: #666;
+    }
+    
+    .cafe-popup a {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 6px 12px;
+        background: #1f2937;
+        color: white;
+        text-decoration: none;
+        border-radius: 4px;
+        font-size: 11px;
+    }
+    
+    .cafe-popup a:hover {
+        background: #374151;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8">
+    <!-- Page Header -->
+    <div class="mb-6">
+        <h1 class="text-4xl font-bold mb-2">CAFÉ MAP</h1>
+        <p class="text-gray-600">Explore cafés near you on an interactive map</p>
+    </div>
+    
+    <!-- Filters Section -->
+    <div class="bg-white p-4 rounded-lg shadow mb-6">
+        <form method="get" class="flex flex-wrap gap-4 items-end">
+            <!-- Purpose Filter -->
+            <div class="flex-1 min-w-[200px]">
+                <label class="block text-sm font-semibold mb-2">Filter by Purpose</label>
+                <select name="purpose" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900">
+                    <option value="">All Purposes</option>
+                    <option value="work" {% if purpose == 'work' %}selected{% endif %}>Work</option>
+                    <option value="study" {% if purpose == 'study' %}selected{% endif %}>Study</option>
+                    <option value="chat" {% if purpose == 'chat' %}selected{% endif %}>Chat/Socialize</option>
+                    <option value="read" {% if purpose == 'read' %}selected{% endif %}>Read/Relax</option>
+                </select>
+            </div>
+            
+            <!-- Status Filter -->
+            <div class="flex-1 min-w-[200px]">
+                <label class="block text-sm font-semibold mb-2">Current Status</label>
+                <select name="status" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900">
+                    <option value="">Any Status</option>
+                    <option value="quiet" {% if status == 'quiet' %}selected{% endif %}>Quiet Now</option>
+                    <option value="busy" {% if status == 'busy' %}selected{% endif %}>Busy Now</option>
+                </select>
+            </div>
+            
+            <!-- Apply Button -->
+            <div>
+                <button type="submit" class="bg-gray-900 text-white px-6 py-2 rounded-lg hover:bg-gray-800 font-semibold">
+                    Apply Filters
+                </button>
+            </div>
+            
+            <!-- Clear Filters -->
+            {% if purpose or status %}
+            <div>
+                <a href="{% url 'cafes:map' %}" class="inline-block border border-gray-900 text-gray-900 px-6 py-2 rounded-lg hover:bg-gray-100 font-semibold">
+                    Clear Filters
+                </a>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+
+    <div class="bg-white p-4 rounded-lg shadow mb-4">
+        <input type="text" 
+               id="map-search" 
+               placeholder="🔍 Search cafés by name..."
+               class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+    </div>
+    
+    <!-- Map Container -->
+    <div id="map"></div>
+    
+    <!-- Instructions -->
+    <div class="mt-6 bg-white border border-gray-200 rounded-lg p-4">
+        <h3 class="font-bold mb-2">How to Use the Map:</h3>
+        <ul class="text-sm text-gray-700 space-y-1">
+            <li>• Click on any marker to see café details</li>
+            <li>• Use the filters above to find cafés for specific purposes</li>
+            <li>• Zoom in/out using the +/- buttons or scroll wheel</li>
+            <li>• Drag the map to explore different areas</li>
+        </ul>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Leaflet JavaScript library for interactive maps -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+        crossorigin=""></script>
+
+<script>
+    // Wait for the page to fully load before initializing the map
+    window.addEventListener('load', function() {
+        
+        // Parse café data from Django template (passed as JSON)
+        let cafes = {{ cafes_json|safe }};
+        
+        // Check if Leaflet library loaded successfully
+        if (typeof L === 'undefined') {
+            console.error('Leaflet library failed to load');
+            document.getElementById('map').innerHTML = '<div style="padding: 50px; text-align: center; color: red;">Map failed to load. Please check your internet connection.</div>';
+            return;
+        }
+        
+        // Default center: Pittsburgh (CMU area) - fallback if user denies location
+        let mapCenter = [40.4406, -79.9959];
+        let mapZoom = 13;
+        
+        // Initialize the map (will be centered properly after we get user location)
+        const map = L.map('map').setView(mapCenter, mapZoom);
+        
+        // Add OpenStreetMap tile layer (the actual map graphics)
+        // This is free and doesn't require an API key
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            maxZoom: 19,
+        }).addTo(map);
+        
+        const markerItems = []; // database for markers
+        let userMarker = null;
+
+        // Add a marker for each café
+        function addCafeMarker(cafe) {
+            // Check if marker already exists for this cafe
+            const exists = markerItems.find(item => item.cafe.id === cafe.id);
+            if (exists) return;
+
+            // Create marker at café's coordinates
+            const marker = L.marker([cafe.latitude, cafe.longitude]).addTo(map);
+            
+            // Build popup content with café information
+            let popupContent = `
+                <div class="cafe-popup">
+                    <h3>${cafe.name}</h3>
+                    <p>${cafe.address}</p>
+            `;
+            
+            // Add rating if available
+            if (cafe.rating) {
+                popupContent += `<p>⭐ ${cafe.rating}</p>`;
+            }
+
+            // Add vibe summary if available
+            if (cafe.vibe_summary) {
+                popupContent += `<p style="font-style: italic; color: #666; margin: 8px 0;">💡 ${cafe.vibe_summary}</p>`;
+            }
+            
+            // Add current status badge if available
+            if (cafe.current_status) {
+                const statusColor = cafe.current_status === 'quiet' ? '#d1fae5' : '#fed7aa';
+                const statusEmoji = cafe.current_status === 'quiet' ? '🔇' : '📢';
+                popupContent += `
+                    <p>
+                        <span style="padding: 2px 8px; background: ${statusColor}; border-radius: 4px; font-size: 11px;">
+                            ${statusEmoji} ${cafe.current_status}
+                        </span>
+                    </p>
+                `;
+            }
+            
+            // Add "View Details" link
+            popupContent += `
+                    <a href="/cafe/${cafe.id}/">View Details</a>
+                </div>
+            `;
+            
+            // Bind the popup to the marker
+            marker.bindPopup(popupContent);
+            markerItems.push({ marker, cafe });
+        }
+
+        // Add existing cafes to map
+        cafes.forEach(cafe => addCafeMarker(cafe));
+        
+        // Fit map to show all markers if we have cafes
+        if (cafes.length > 0) {
+            const coordinates = cafes.map(cafe => [cafe.latitude, cafe.longitude]);
+            const bounds = L.latLngBounds(coordinates);
+            map.fitBounds(bounds, { padding: [50, 50] });
+        }
+
+        // Search (Filtering) Function
+        const searchInput = document.getElementById('map-search');
+
+        function filterMarkers() {
+            const term = (searchInput.value || "").trim().toLowerCase();
+            const visibleCoords = [];
+
+            markerItems.forEach(({ marker, cafe }) => {
+                const text = `${cafe.name} ${cafe.address}`.toLowerCase();
+                const match = !term || text.includes(term);
+
+                if (match) {
+                    if (!map.hasLayer(marker)) marker.addTo(map);
+                    visibleCoords.push([cafe.latitude, cafe.longitude]);
+                } else {
+                    if (map.hasLayer(marker)) map.removeLayer(marker);
+                }
+            }); 
+
+            if (visibleCoords.length) {
+                const bounds = L.latLngBounds(visibleCoords);
+                map.fitBounds(bounds, { padding: [50, 50] });
+            }
+        }
+
+        function debounce(fn, delay = 200) {
+            let t;
+            return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), delay); };
+        }
+
+        searchInput.addEventListener('input', debounce(filterMarkers, 200));  // NEW
+
+        function discoverNearbyCafes(lat, lng) {
+            // Show loading indicator
+            const loadingPopup = L.popup()
+                .setLatLng([lat, lng])
+                .setContent('🔍 Discovering cafes nearby...')
+                .openOn(map);
+            
+            // Fetch nearby cafes from API
+            fetch(`/api/discover/?lat=${lat}&lng=${lng}&radius=5000`)
+                .then(response => response.json())
+                .then(data => {
+                    // Close loading popup
+                    map.closePopup(loadingPopup);
+                    
+                    console.log(`Discovered ${data.count} cafes nearby`);
+                    
+                    // Add newly discovered cafes to map
+                    let newCount = 0;
+                    data.cafes.forEach(cafe => {
+                        const exists = cafes.find(c => c.id === cafe.id);
+                        if (!exists) {
+                            cafes.push(cafe);
+                            newCount++;
+                        }
+                        addCafeMarker(cafe);
+                    });
+                    
+                    // Show notification
+                    if (newCount > 0) {
+                        const notification = L.popup()
+                            .setLatLng([lat, lng])
+                            .setContent(`✨ Discovered ${newCount} new cafes!`)
+                            .openOn(map);
+                        
+                        setTimeout(() => map.closePopup(notification), 3000);
+                    }
+                    
+                    // Fit map to show all cafes
+                    if (markerItems.length > 0) {
+                        const coordinates = markerItems.map(item => [item.cafe.latitude, item.cafe.longitude]);
+                        const bounds = L.latLngBounds(coordinates);
+                        map.fitBounds(bounds, { padding: [50, 50] });
+                    }
+                })
+                .catch(error => {
+                    console.error('Error discovering cafes:', error);
+                    map.closePopup(loadingPopup);
+                    
+                    L.popup()
+                        .setLatLng([lat, lng])
+                        .setContent('❌ Error discovering cafes')
+                        .openOn(map);
+                });
+        }
+        
+        // Get user's location and discover nearby cafes
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    const userLat = position.coords.latitude;
+                    const userLng = position.coords.longitude;
+                    
+                    // Add user location marker
+                    userMarker = L.marker([userLat, userLng], {
+                        icon: L.icon({
+                            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+                            shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+                            iconSize: [25, 41],
+                            iconAnchor: [12, 41],
+                            popupAnchor: [1, -34],
+                            shadowSize: [41, 41]
+                        })
+                    }).addTo(map);
+                    
+                    userMarker.bindPopup('📍 You are here');
+                    
+                    // Center map on user
+                    map.setView([userLat, userLng], 14);
+                    
+                    // DISCOVER CAFES NEAR USER
+                    discoverNearbyCafes(userLat, userLng);
+                },
+                function(error) {
+                    console.log('Location access denied or unavailable');
+                    
+                    // If user denies location, still try to discover cafes at default location
+                    if (cafes.length === 0) {
+                        discoverNearbyCafes(40.4406, -79.9959); // Default to Pittsburgh
+                    }
+                }
+            );
+        } else {
+            // No geolocation support - discover at default location
+            if (cafes.length === 0) {
+                discoverNearbyCafes(40.4406, -79.9959);
+            }
+        }
+    });
+</script>
+{% endblock %}

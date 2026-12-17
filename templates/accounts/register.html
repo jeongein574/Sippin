@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Register - Sippin{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-gray-100 flex items-center justify-center px-4 py-12">
+  <div class="max-w-md w-full">
+    
+    <!-- Register Card -->
+    <div class="bg-white rounded-2xl shadow-2xl overflow-hidden">
+      <!-- Header -->
+      <div class="bg-gradient-to-r from-gray-900 to-gray-800 px-8 py-6 text-center">
+        <h1 class="text-3xl font-bold text-white mb-2">Create Account ☕</h1>
+        <p class="text-gray-300">Join Sippin to find your perfect café</p>
+      </div>
+
+      <!-- Form -->
+      <div class="px-8 py-8">
+        <form method="post" class="space-y-6">
+          {% csrf_token %}
+          
+          {% for field in form %}
+            <div>
+              <label for="{{ field.id_for_label }}" class="block text-sm font-semibold text-gray-900 mb-2">
+                {{ field.label }}
+              </label>
+              <input 
+                type="{{ field.field.widget.input_type }}"
+                name="{{ field.name }}"
+                id="{{ field.id_for_label }}"
+                {% if field.value %}value="{{ field.value }}"{% endif %}
+                class="w-full border-2 border-gray-300 rounded-xl p-3 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition"
+                {% if field.field.required %}required{% endif %}
+              >
+              {% if field.help_text %}
+                <p class="mt-1 text-xs text-gray-500">{{ field.help_text }}</p>
+              {% endif %}
+              {% if field.errors %}
+                <p class="mt-1 text-sm text-red-600">{{ field.errors.0 }}</p>
+              {% endif %}
+            </div>
+          {% endfor %}
+
+          {% if form.non_field_errors %}
+            <div class="bg-red-50 border-2 border-red-200 rounded-xl p-4">
+              {% for error in form.non_field_errors %}
+                <p class="text-sm text-red-800">{{ error }}</p>
+              {% endfor %}
+            </div>
+          {% endif %}
+
+          <button type="submit" 
+                  class="w-full bg-gradient-to-r from-gray-900 to-gray-800 text-white font-bold py-4 px-6 rounded-xl hover:from-gray-800 hover:to-gray-700 transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+            Register →
+          </button>
+        </form>
+
+        <!-- Divider -->
+        <div class="relative my-8">
+          <div class="absolute inset-0 flex items-center">
+            <div class="w-full border-t-2 border-gray-200"></div>
+          </div>
+          <div class="relative flex justify-center text-sm">
+            <span class="px-4 bg-white text-gray-500 font-medium">OR</span>
+          </div>
+        </div>
+
+        <!-- Google Sign In -->
+        <a href="{% url 'google_login' %}" 
+           class="flex items-center justify-center gap-3 w-full px-6 py-3 bg-white border-2 border-gray-300 rounded-xl hover:border-gray-400 hover:bg-gray-50 font-semibold transition">
+          <svg width="20" height="20" viewBox="0 0 18 18">
+            <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z"/>
+            <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"/>
+            <path fill="#FBBC05" d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957C.347 6.175 0 7.55 0 9s.348 2.825.957 4.039l3.007-2.332z"/>
+            <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.961L3.964 7.293C4.672 5.163 6.656 3.58 9 3.58z"/>
+          </svg>
+          Continue with Google
+        </a>
+
+        <!-- Login Link -->
+        <div class="text-center mt-6">
+          <p class="text-gray-600">
+            Already have an account? 
+            <a href="{% url 'accounts:login' %}" class="text-gray-900 font-bold hover:text-gray-700 transition">
+              Login here
+            </a>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Back to Home -->
+    <p class="text-center text-gray-500 text-sm mt-6">
+      <a href="{% url 'accounts:login' %}" class="hover:text-gray-700">← Back to Home</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
